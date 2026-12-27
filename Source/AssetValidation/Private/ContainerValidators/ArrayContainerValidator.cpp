@@ -42,7 +42,11 @@ void UArrayContainerValidator::ValidateProperty(TNonNullPtr<const uint8> Propert
 	const FScriptArray* Array = ArrayProperty->GetPropertyValuePtr(PropertyMemory);
 
 	const uint32 Num = Array->Num();
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 4)
+	const uint32 Stride = ValueProperty->GetElementSize();
+#else
 	const uint32 Stride = ValueProperty->ElementSize;
+#endif
 
 	const uint8* Data = static_cast<const uint8*>(Array->GetData());
 	for (uint32 Index = 0; Index < Num; ++Index)

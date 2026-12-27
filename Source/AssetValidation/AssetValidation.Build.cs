@@ -21,6 +21,13 @@ public class AssetValidation : ModuleRules
 		else
 		{
 			PrivateDefinitions.Add("AUTOTEST_APPLICATION_MASK=EAutomationTestFlags::ApplicationContextMask");
+			
+			PrivateDependencyModuleNames.AddRange(
+				new string[]
+				{
+					"StructUtils"
+				}
+			);
 		}
 		
 		PublicDependencyModuleNames.AddRange(
@@ -58,15 +65,12 @@ public class AssetValidation : ModuleRules
 				"UMG",
 				"UMGEditor", 
 				"AIModule",
-				"StructUtils", 
 				"MessageLog",
 				"BlueprintGraph", 
-				// "ScriptPlugin",
 				"AssetTools", 
 				"AssetReferenceRestrictions", 
 				"Blutility",
 				"AssetManagerEditor", 
-				// "ScriptPlugin",
 			}
 		);
 	}

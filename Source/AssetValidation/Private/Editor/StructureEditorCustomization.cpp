@@ -4,8 +4,13 @@
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
 #include "PropertyValidationDetailsBuilder.h"
-#include "Engine/UserDefinedStruct.h"
 #include "PropertyValidators/PropertyValidation.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+#include "StructUtils/UserDefinedStruct.h"
+#else
+#include "Engine/UserDefinedStruct.h"
+#endif
 
 void SStructureEditorValidationTab::Construct(const FArguments& Args)
 {

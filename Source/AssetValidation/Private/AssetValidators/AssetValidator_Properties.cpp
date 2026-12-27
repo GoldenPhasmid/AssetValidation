@@ -3,8 +3,12 @@
 #include "AssetValidationStatics.h"
 #include "PropertyValidatorSubsystem.h"
 #include "Engine/UserDefinedEnum.h"
-#include "Engine/UserDefinedStruct.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
 #include "StructUtils/UserDefinedStruct.h"
+#else
+#include "Engine/UserDefinedStruct.h"
+#endif
 
 UAssetValidator_Properties::UAssetValidator_Properties()
 {
