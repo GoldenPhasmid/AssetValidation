@@ -47,15 +47,14 @@ bool UAssetValidator_World::CanValidateAsset_Implementation(const FAssetData& In
 	{
 		if (const UWorld* World = CastChecked<UWorld>(InObject, ECastCheckedType::NullAllowed))
 		{
-			if (World->IsPartitionedWorld() && InContext.GetAssociatedExternalObjects().Num() == 0)
+			if (InContext.GetAssociatedExternalObjects().Num() == 0)
 			{
-				// saving WP actors would result in this validator attempting to run with world asset
-				// don't validate whole world on save, only external actors, wait until PreSubmit or Manual
-				return false;
-			}
-			else if (EstimateWorldAssetCount(World) > ValidateOnSaveAssetCountThreshold)
-			{
-				return false;
+				if (World->IsPartitionedWorld() || EstimateWorldAssetCount(World) > ValidateOnSaveAssetCountThreshold)
+				{
+					// saving WP actors would result in this validator attempting to run with world asset
+					// don't validate whole world on save, only external actors, wait until PreSubmit or Manual
+					return false;
+				}
 			}
 		}
 	}
