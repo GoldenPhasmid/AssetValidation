@@ -2,8 +2,13 @@
 
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
-#include "InstancedStruct.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 4)
 #include "StructUtils/InstancedStruct.h"
+#else
+#include "InstancedStruct.h"
+#endif
+
 
 #include "StructValidatorTests.generated.h"
 

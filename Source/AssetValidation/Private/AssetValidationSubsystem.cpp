@@ -6,7 +6,6 @@
 #include "AssetValidationStatics.h"
 #include "DataValidationChangelist.h"
 #include "EditorValidatorBase.h"
-#include "EditorValidatorHelpers.h"
 #include "ISourceControlModule.h"
 #include "ISourceControlProvider.h"
 #include "SourceControlProxy.h"
@@ -16,6 +15,8 @@
 #include "AssetValidators/AssetValidator.h"
 #include "Misc/DataValidation.h"
 #include "Misc/ScopedSlowTask.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
 
 #define LOCTEXT_NAMESPACE "AssetValidation"
 
@@ -30,7 +31,11 @@ UAssetValidationSubsystem::UAssetValidationSubsystem()
 void UAssetValidationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	// add callback BEFORE parent class so we're called AFTER base class. YES
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+	FCoreDelegates::GetOnPostEngineInit().AddWeakLambda(this, [this]
+#else
 	FCoreDelegates::OnPostEngineInit.AddWeakLambda(this, [this]
+#endif
 	{
 		ForEachEnabledValidator([this](UEditorValidatorBase* EditorValidator)
 		{
@@ -161,7 +166,11 @@ EDataValidationResult UAssetValidationSubsystem::ValidateChangelists(const TArra
 	return Result;
 }
 
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 6)
+void UAssetValidationSubsystem::GatherAssetsToValidateFromChangelist(UDataValidationChangelist* InChangelist, const FValidateAssetsSettings& Settings, TSet<FAssetData>& OutAssets, FDataValidationContext& InContext, FValidateAssetsResults& OutResults) const
+#else
 void UAssetValidationSubsystem::GatherAssetsToValidateFromChangelist(UDataValidationChangelist* InChangelist, const FValidateAssetsSettings& Settings, TSet<FAssetData>& OutAssets, FDataValidationContext& InContext) const
+#endif
 {
 	if (IsEmptyChangelist(InChangelist))
 	{
@@ -174,7 +183,11 @@ void UAssetValidationSubsystem::GatherAssetsToValidateFromChangelist(UDataValida
 		InChangelist->Initialize(OpenedFiles);
 	}
 	
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 6)
+	Super::GatherAssetsToValidateFromChangelist(InChangelist, Settings, OutAssets, InContext, OutResults);
+#else
 	Super::GatherAssetsToValidateFromChangelist(InChangelist, Settings, OutAssets, InContext);
+#endif
 
 	// @todo: source file analysis
 }
@@ -240,7 +253,10 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 	IAssetRegistry& AssetRegistry = IAssetRegistry::GetChecked();
 	
 	FScopedSlowTask SlowTask(AssetDataList.Num(), LOCTEXT("ValidateAssetsTask", "Validating Assets"));
-	SlowTask.MakeDialog(ShouldShowCancelButton(AssetDataList.Num(), InSettings));
+	if (!InSettings.bSilent)
+	{
+		SlowTask.MakeDialog(ShouldShowCancelButton(AssetDataList.Num(), InSettings));
+	}
 	
 	UE_LOG(LogAssetValidation, Display, TEXT("Starting to validate %d assets"), AssetDataList.Num());
 	UE_LOG(LogAssetValidation, Log, TEXT("Enabled validators:"));
@@ -248,7 +264,20 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 	{
 		UE_LOG(LogAssetValidation, Log, TEXT("\t%s"), *Validator->GetClass()->GetClassPathName().ToString());
 		return true;
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 8)
+	}, /*bShowProgress*/ !InSettings.bSilent);
+#else
 	});
+#endif
+	
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 8)
+	if (bLastValidatorLoadCancelled)
+	{
+		OutResults.bWasCancelled = true;
+		return EDataValidationResult::NotValidated;
+	}
+#endif
+	
 	
 	// Broadcast the Editor event before we start validating. This lets other systems (such as Sequencer) restore the state
 	// of the level to what is actually saved on disk before performing validation.
@@ -270,6 +299,19 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 			FAssetData OuterAsset = AssetRegistry.GetAssetByObjectPath(Path.GetWithoutSubPath(), true);
 			if (OuterAsset.IsValid())
 			{
+				if (const UWorld* AssetWorld = Cast<UWorld>(OuterAsset.FastGetAsset(false)))
+				{
+					const ULevel* PersistentLevel = AssetWorld->PersistentLevel;
+					if (PersistentLevel && PersistentLevel->OwningWorld && PersistentLevel->OwningWorld != AssetWorld)
+					{
+						FAssetData OwningWorldAsset = AssetRegistry.GetAssetByObjectPath(FSoftObjectPath(PersistentLevel->OwningWorld), true);
+						if (OwningWorldAsset.IsValid())
+						{
+							OuterAsset = MoveTemp(OwningWorldAsset);
+						}
+					}
+				}
+
 				AssetsToExternalObjects.FindOrAdd(OuterAsset).Add(AssetData);
 				AssetDataList.AddUnique(OuterAsset);
 			}
@@ -307,7 +349,12 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 	// Dont let other async compilation warnings be attributed incorrectly to the package that is loading.
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE_ON_CHANNEL(AssetValidation_WaitAssetCompilation, AssetValidationChannel);
+		
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 8)
+		WaitForAssetCompilationIfNecessary(InSettings.ValidationUsecase, !InSettings.bSilent);
+#else
 		WaitForAssetCompilationIfNecessary(InSettings.ValidationUsecase);
+#endif
 	}
 
 	int32 PrevNumChecked	= OutResults.NumChecked;
@@ -323,6 +370,9 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 		if (SlowTask.ShouldCancel())
 		{
 			// break the loop if task cancel was requested by user
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 8)
+			OutResults.bWasCancelled = true;
+#endif
 			break;
 		}
 		
@@ -431,7 +481,7 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 			Details.PackageName = AssetData.PackageName;
 			Details.AssetName = AssetData.AssetName;
 			Details.Result = AssetResult;
-			ValidationContext.SplitIssues(Details.ValidationWarnings, Details.ValidationErrors);
+			ValidationContext.SplitIssues(Details.ValidationWarnings, Details.ValidationErrors, &Details.ValidationMessages);
 
 			Details.ExternalObjects.Reserve(ValidationExternalObjects.Num());
 			for (const FAssetData& ExtData : ValidationExternalObjects)
@@ -445,6 +495,20 @@ EDataValidationResult UAssetValidationSubsystem::ValidateAssetsInternal(
 		DataValidationLog.Flush();
 	}
 
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+	ForEachEnabledValidator([&OutResults](UEditorValidatorBase* Validator)
+	{
+		Validator->PostAssetValidation(OutResults.ValidatorMessages);
+		return true;
+	});
+
+	for (const TSharedRef<FTokenizedMessage>& Message : OutResults.ValidatorMessages)
+	{
+		DataValidationLog.AddMessage(Message);
+	}
+	DataValidationLog.Flush();
+#endif
+	
 	// Broadcast now that we're complete so other systems can go back to their previous state.
 	if (FEditorDelegates::OnPostAssetValidation.IsBound())
 	{
@@ -472,13 +536,26 @@ EDataValidationResult UAssetValidationSubsystem::ValidateChangelistsInternal(
 {
 	FScopedSlowTask SlowTask(Changelists.Num(), LOCTEXT("AssetValidation.ValidatingChangelistTask", "Validating Changelists"));
 	SlowTask.Visibility = ESlowTaskVisibility::Invisible;
-	SlowTask.MakeDialog(false);
+	if (!Settings.bSilent)
+	{
+		SlowTask.MakeDialog(false);
+	}
 
 	IAssetRegistry& AssetRegistry = IAssetRegistry::GetChecked();
 	if (AssetRegistry.IsLoadingAssets())
 	{
 		UE_CLOG(FApp::IsUnattended(), LogAssetValidation, Fatal, TEXT("Unable to perform unattended content validation while asset registry scan is in progress. Callers just wait for asset registry scan to complete."));
-		FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("AssetValidation.UnableToValidate_PendingAssetRegistry", "Unable to validate changelist while asset registry scan is in progress. Wait until asset discovery is complete."));
+
+		const FText PendingAssetRegistryMessage = LOCTEXT("DataValidation.UnableToValidate_PendingAssetRegistry", "Unable to validate changelist while asset registry scan is in progress. Wait until asset discovery is complete.");
+		if (Settings.bSilent)
+		{
+			UE_LOGF(LogAssetValidation, Warning, "%ls", *PendingAssetRegistryMessage.ToString());
+		}
+		else
+		{
+			FMessageDialog::Open(EAppMsgType::Ok, PendingAssetRegistryMessage);
+		}
+		
 		return EDataValidationResult::NotValidated;
 	}
 	
@@ -512,7 +589,7 @@ EDataValidationResult UAssetValidationSubsystem::ValidateChangelistsInternal(
 			FValidateAssetsDetails& Details = OutResults.AssetsDetails.Emplace(Changelist->GetPathName());
 			Details.AssetName = FName{Changelist->Description.ToString()};
 			Details.Result = AssetResult;
-			ValidationContext.SplitIssues(Details.ValidationWarnings, Details.ValidationErrors);
+			ValidationContext.SplitIssues(Details.ValidationWarnings, Details.ValidationErrors, &Details.ValidationMessages);
 		}
 // ASSET VALIDATION END
 
@@ -524,7 +601,13 @@ EDataValidationResult UAssetValidationSubsystem::ValidateChangelistsInternal(
 	for (UDataValidationChangelist* Changelist : Changelists)
 	{
 		FDataValidationContext ValidationContext(false, Settings.ValidationUsecase, {}); // No associated objects for changelist
+		
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 6)
+		GatherAssetsToValidateFromChangelist(Changelist, Settings, AssetsToValidate, ValidationContext, OutResults);
+#else
 		GatherAssetsToValidateFromChangelist(Changelist, Settings, AssetsToValidate, ValidationContext);
+#endif
+		
 		UE::AssetValidation::AppendMessages(DataValidationLog, ValidationContext);
 		DataValidationLog.Flush();
 	}
@@ -579,7 +662,8 @@ EDataValidationResult UAssetValidationSubsystem::IsAssetValidWithContext(const F
 	++CheckedAssetsCount; 
 	
 	const UObject* Asset = AssetData.FastGetAsset(false);
-	if (Asset == nullptr && ShouldLoadAsset(AssetData))
+	const bool bLoadForValidation = Asset == nullptr && ShouldLoadAsset(AssetData);
+	if (bLoadForValidation)
 	{
 		UE_LOG(LogAssetValidation, Verbose, TEXT("Loading asset %s for validation"), *AssetData.ToSoftObjectPath().ToString());
 		UE::AssetValidation::FScopedLogMessageGatherer LogGatherer{CurrentSettings->bCaptureAssetLoadLogs};
@@ -602,7 +686,18 @@ EDataValidationResult UAssetValidationSubsystem::IsAssetValidWithContext(const F
 		// call default implementation that loads an asset and calls IsObjectValid
 		UE::AssetValidation::FScopedLogMessageGatherer LogGatherer(CurrentSettings->bCaptureLogsDuringValidation);
 		Result &= Super::IsAssetValidWithContext(AssetData, InContext);
+		
+		const uint32 NumErrorsBeforeLogs = InContext.GetNumErrors();
 		UE::AssetValidation::AppendMessages(InContext, AssetData, LogGatherer);
+		if (InContext.GetNumErrors() > NumErrorsBeforeLogs)
+		{
+			Result = EDataValidationResult::Invalid;
+		}
+	}
+	else if (bLoadForValidation)
+	{
+		InContext.AddMessage(AssetData, EMessageSeverity::Error, LOCTEXT("AssetLoadFailed", "Failed to load asset."));
+		Result = EDataValidationResult::Invalid;
 	}
 	else
 	{
@@ -611,7 +706,7 @@ EDataValidationResult UAssetValidationSubsystem::IsAssetValidWithContext(const F
 			if (UAssetValidator* AssetValidator = Cast<UAssetValidator>(Validator))
 			{
 				AssetValidator->ResetValidationState();
-				if (AssetValidator->K2_CanValidate(InContext.GetValidationUsecase()) && AssetValidator->CanValidateAsset_Implementation(AssetData, nullptr, InContext))
+				if (AssetValidator->CanValidateAsset_Implementation(AssetData, nullptr, InContext))
 				{
 					// attempt to validate asset data. Asset validator may or may not load the asset in question
 					Result &= AssetValidator->ValidateAsset(AssetData, InContext);
@@ -648,7 +743,7 @@ EDataValidationResult UAssetValidationSubsystem::IsActorValidWithContext(const F
 	for (UAssetValidator* ActorValidator: ActorValidators)
 	{
 		ActorValidator->ResetValidationState();
-		if (ActorValidator->K2_CanValidate(InContext.GetValidationUsecase()) && ActorValidator->CanValidateAsset_Implementation(AssetData, Actor, InContext))
+		if (ActorValidator->CanValidateAsset_Implementation(AssetData, Actor, InContext))
 		{
 			// validate actor with asset data. Actor should already be loaded, it is either external actor or a usual actor
 			Result &= ActorValidator->ValidateLoadedAsset(AssetData, Actor, InContext);

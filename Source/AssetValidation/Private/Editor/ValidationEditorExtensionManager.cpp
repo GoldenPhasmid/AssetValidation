@@ -14,7 +14,12 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "PropertyValidators/PropertyValidation.h"
 #include "WorkflowOrientedApp/WorkflowTabManager.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+#include "StructUtils/UserDefinedStruct.h"
+#else
 #include "Engine/UserDefinedStruct.h"
+#endif
 
 const FName UValidationEditorExtensionManager::ValidationTabId{TEXT("ValidationTab")};
 

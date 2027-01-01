@@ -3,7 +3,7 @@
 struct ASSETVALIDATION_API FPropertyValidationResult
 {
 	FPropertyValidationResult() = default;
-	FPropertyValidationResult(EDataValidationResult InResult)
+	explicit FPropertyValidationResult(EDataValidationResult InResult)
 		: ValidationResult(InResult)
 	{ }
 	

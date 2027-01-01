@@ -2,15 +2,19 @@
 
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
-#include "InstancedStruct.h"
 #include "BehaviorTree/BehaviorTreeTypes.h"
 #include "BehaviorTree/Blackboard/BlackboardKeyType.h"
 #include "Editor/MetaDataSource.h"
 #include "Engine/AssetManager.h"
 
 #include "PropertyValidators/PropertyValidation.h"
-#include "StructUtils/InstancedStruct.h"
 #include "Windows/Accessibility/WindowsUIAPropertyGetters.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 4)
+#include "StructUtils/InstancedStruct.h"
+#else
+#include "InstancedStruct.h"
+#endif
 
 #define LOCTEXT_NAMESPACE "AssetValidation"
 
@@ -310,7 +314,13 @@ void UContainerValidator_InstancedStruct::ValidateStructAsContainer(TNonNullPtr<
 
 		// create a fake struct property of an underlying type
 		// we only need a fraction functionality of a real property, like struct type, display name and so on
-		TSharedPtr<FStructProperty> InnerProperty{CastFieldChecked<FStructProperty>(FStructProperty::StaticClass()->Construct(StructProperty->GetOwnerUObject(), FName{PropertyName}, RF_NoFlags))};
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+		TSharedPtr<FStructProperty> InnerProperty{CastFieldChecked<FStructProperty>(
+			FStructProperty::StaticClass()->Construct(StructProperty->GetOwnerUObject(), FName{PropertyName}))};
+#else
+		TSharedPtr<FStructProperty> InnerProperty{CastFieldChecked<FStructProperty>(
+			FStructProperty::StaticClass()->Construct(StructProperty->GetOwnerUObject(), FName{PropertyName}, RF_NoFlags))};
+#endif
 		InnerProperty->Struct = ScriptStruct;
 
 		// Ad hoc Validate meta so that struct value is validated as well. Don't rely it being present in MetaData, as it can be Container->InstancedStruct->Struct case. // @todo: make it pretty

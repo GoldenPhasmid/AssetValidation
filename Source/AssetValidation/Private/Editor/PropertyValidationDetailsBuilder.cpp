@@ -5,7 +5,12 @@
 #include "MetaDataSource.h"
 #include "PropertyValidators/PropertyValidation.h"
 #include "PropertyValidationSettings.h"
+
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+#include "StructUtils/UserDefinedStruct.h"
+#else
 #include "Engine/UserDefinedStruct.h"
+#endif
 
 bool FPropertyValidationDetailsBuilder::FCustomizationTarget::HandleIsMetaVisible(const FName& MetaKey) const
 {

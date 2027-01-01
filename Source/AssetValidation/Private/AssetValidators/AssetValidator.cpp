@@ -48,6 +48,11 @@ void UAssetValidator::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 
 bool UAssetValidator::CanValidateAsset_Implementation(const FAssetData& InAssetData, UObject* InObject, FDataValidationContext& InContext) const
 {
+	if (!K2_CanValidate(InContext.GetValidationUsecase()))
+	{
+		return false;
+	}
+	
 	if (bRequiresLoadedAsset && InObject == nullptr)
 	{
 		return false;

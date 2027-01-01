@@ -13,8 +13,12 @@ TPropertyType* ConstructPropertyBase(EObjectFlags InFlags)
 	const FFieldClass* FieldClass = TPropertyType::StaticClass();
 
 	const FString PropertyName = FString::Printf(TEXT("%s_%d"), *FieldClass->GetName(), ++Counter);
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+	TPropertyType* Property = CastFieldChecked<TPropertyType>(FieldClass->Construct(nullptr, FName{PropertyName}));
+#else
 	TPropertyType* Property = CastFieldChecked<TPropertyType>(FieldClass->Construct(nullptr, FName{PropertyName}, InFlags));
-
+#endif
+	
 	return Property;
 }
 

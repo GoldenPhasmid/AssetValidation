@@ -7,7 +7,6 @@
 #include "EditCondition/EditConditionContext.h"
 #include "EditCondition/EditConditionParser.h"
 #include "Editor/MetaDataSource.h"
-#include "Editor/PropertyEditor/Private/EditConditionParser.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 
 #define LOCTEXT_NAMESPACE "AssetValidation"

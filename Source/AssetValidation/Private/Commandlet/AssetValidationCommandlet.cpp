@@ -2,19 +2,16 @@
 
 #include "AssetValidationDefines.h"
 #include "AssetValidationSettings.h"
-#include "WidgetBlueprint.h"
-#include "Algo/RemoveIf.h"
-#include "AssetRegistry/AssetRegistryModule.h"
-#include "AssetRegistry/IAssetRegistry.h"
 #include "Commandlet/AVCommandletAction_ValidateAssets.h"
 #include "Commandlet/AVCommandletSearchFilter.h"
-#include "Commandlet/AVCommandletSearchFilter.h"
-#include "Engine/UserDefinedEnum.h"
-#include "Engine/UserDefinedStruct.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "PropertyValidators/PropertyValidation.h"
-#include "Sound/SoundClass.h"
 
+#if (ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 7)
+#include "StructUtils/UserDefinedStruct.h"
+#else
+#include "Engine/UserDefinedStruct.h"
+#endif
 
 namespace UE::AssetValidation
 {

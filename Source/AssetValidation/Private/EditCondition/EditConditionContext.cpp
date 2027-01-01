@@ -49,8 +49,13 @@ TOptional<int64> FEditConditionContext::GetIntegerValue(const FString& PropertyN
 			NumericProperty = EnumProperty->GetUnderlyingProperty();
 		}
 	}
+	
+	if (NumericProperty == nullptr)
+	{
+		return {};
+	}
 
-	return NumericProperty->GetSignedIntPropertyValue(NumericProperty->ContainerPtrToValuePtr<void>(Container));
+	return NumericProperty->GetSignedIntPropertyValue(Property->ContainerPtrToValuePtr<void>(Container));
 }
 
 TOptional<double> FEditConditionContext::GetNumericValue(const FString& PropertyName) const
@@ -108,7 +113,7 @@ TOptional<FString> FEditConditionContext::GetEnumValue(const FString& PropertyNa
 		return {};
 	}
 
-	const void* ValuePtr = NumericProperty->ContainerPtrToValuePtr<void>(Container);
+	const void* ValuePtr = Property->ContainerPtrToValuePtr<void>(Container);
 	const int64 Value = NumericProperty->GetSignedIntPropertyValue(ValuePtr);
 	return EnumType->GetNameStringByValue(Value);
 }
